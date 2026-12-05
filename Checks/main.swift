@@ -99,3 +99,10 @@ do {
     precondition(!check.sliding)
 }
 
+// Leave the bottom edge idle when it is disabled.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.22, 0.03, bottom: .off)
+    expect(check.send(0.55, 0.03, bottom: .off), nil)
+}
+
