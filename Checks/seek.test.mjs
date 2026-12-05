@@ -52,3 +52,9 @@ test("Clamp backward seeking to the start of the video", () => {
     assert.equal(press("F18"), true);
     assert.equal(video.currentTime, 0);
 });
+
+test("Ignore JavaScript-dispatched keyboard events", () => {
+    const { press, video } = fixture();
+    assert.equal(press("F18", { isTrusted: false }), false);
+    assert.equal(video.currentTime, 20);
+});
