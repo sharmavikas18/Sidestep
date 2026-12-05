@@ -75,3 +75,9 @@ test("Leave function-key combinations untouched", () => {
       assert.equal(press("F19", { [key]: true }), false);
     }
 });
+
+test("Avoid seeking in background YouTube tabs", () => {
+    const { press, document } = fixture();
+    document.visibilityState = "hidden";
+    assert.equal(press("F18"), false);
+});
