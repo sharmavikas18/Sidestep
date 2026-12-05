@@ -185,3 +185,12 @@ do {
     precondition(!check.sliding)
 }
 
+// Recognize two quick taps in the upper-right corner.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.98)
+    expect(check.send(count: 0), nil)
+    _ = check.send(0.98, 0.98)
+    expect(check.send(count: 0), .mute)
+}
+
