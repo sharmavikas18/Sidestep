@@ -135,3 +135,12 @@ do {
     expect(check.send(0.98, 0.70, allowed: true), nil)
 }
 
+// Cancel a slide when its activation modifier is released.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.25)
+    _ = check.send(0.98, 0.36)
+    expect(check.send(0.98, 0.47, allowed: false), nil)
+    precondition(!check.sliding)
+}
+
