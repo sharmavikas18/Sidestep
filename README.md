@@ -1,0 +1,39 @@
+# Sidestep
+
+Sidestep is a macOS menu bar app that turns the edges of a trackpad into physical controls. It runs on macOS 13 or later and includes builds for Apple silicon and Intel.
+
+## Install on your Mac
+
+1. Unzip Sidestep, drag **Sidestep.app** into Applications, then open it.
+2. Click **Open Accessibility Settings** in the Sidestep panel. Switch on Sidestep under **Privacy & Security → Accessibility**. If it is missing, use the **+** button to add it from Applications.
+3. If Sidestep asks for **Input Monitoring**, turn on Sidestep there too, then quit and reopen the app.
+4. Click the trackpad icon in the menu bar to open the panel at any time.
+
+This build is locally signed. If macOS blocks it after it has been transferred to another Mac, use **System Settings → Privacy & Security → Open Anyway** for this build.
+
+## Gestures
+
+| Where to start | Gesture |
+| --- | --- |
+| Right edge | Slide up or down for volume. |
+| Left edge | Slide up or down for screen brightness. |
+| Top edge | Slide right or left for keyboard backlight. |
+| Bottom edge | Slide right or left to move through the active YouTube video in Chrome by five seconds per step. |
+| Top-right corner | Double-tap to mute or unmute. |
+
+Use one finger and begin inside the edge. In **Settings**, adjust the edge width, require the Option key, toggle haptics or pointer hold, or change the bottom edge to **Media tracks** for previous and next track.
+
+## Enable YouTube scrubbing in Chrome
+
+1. In Google Chrome, open `chrome://extensions`.
+2. Turn on **Developer mode**, click **Load unpacked**, and select the **Sidestep for Chrome** folder from the zip. Keep that folder on your Mac.
+3. Reload the YouTube tab and click into it. In Sidestep, leave **Settings → Bottom edge** set to **YouTube**.
+4. With the video tab in front, slide horizontally along the bottom edge.
+
+The companion runs on `www.youtube.com`. It seeks through the current video and skips over gesture handling during ads. Its two function-key shortcuts are F18 and F19.
+
+## Build from source
+
+With the Xcode Command Line Tools installed, run `./build.sh`. The signed app appears in `build/Sidestep.app`. To build for one architecture, set `SIDESTEP_ARCHS=arm64` or `SIDESTEP_ARCHS=x86_64`.
+
+Sidestep uses macOS’s private MultitouchSupport framework for trackpad positions and CoreBrightness for keyboard backlight. macOS updates can change either interface, and some displays, audio outputs, and keyboard hardware handle system media controls differently.
