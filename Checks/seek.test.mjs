@@ -81,3 +81,9 @@ test("Avoid seeking in background YouTube tabs", () => {
     document.visibilityState = "hidden";
     assert.equal(press("F18"), false);
 });
+
+test("Skip seek handling during advertisements", () => {
+    const { press, player } = fixture();
+    player.classList.contains = () => true;
+    assert.equal(press("F19"), false);
+});
