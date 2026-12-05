@@ -26,3 +26,9 @@ function fixture() {
 
   return { video, player, document, press };
 }
+
+test("Seek five seconds forward with F19", () => {
+    const { press, video } = fixture();
+    assert.equal(press("F19"), true);
+    assert.equal(video.currentTime, 25);
+});
