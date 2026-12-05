@@ -63,3 +63,8 @@ test("Ignore keyboard autorepeat events in Chrome", () => {
     const { press } = fixture();
     assert.equal(press("F19", { repeat: true }), false);
 });
+
+test("Leave ordinary keyboard shortcuts untouched", () => {
+    const { press } = fixture();
+    assert.equal(press("ArrowLeft"), false);
+});
