@@ -175,3 +175,13 @@ do {
     expect(check.send(0.98, 0.70), nil)
 }
 
+// Release an active slide when the finger lifts.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.25)
+    _ = check.send(0.98, 0.36)
+    precondition(check.sliding)
+    _ = check.send(count: 0)
+    precondition(!check.sliding)
+}
+
