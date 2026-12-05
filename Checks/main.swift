@@ -40,3 +40,11 @@ do {
     expect(check.send(0.98, 0.60), .step(.right, -2))
 }
 
+// Track direction changes within a volume slide.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.25)
+    _ = check.send(0.98, 0.36)
+    expect(check.send(0.98, 0.27), .step(.right, -1))
+}
+
