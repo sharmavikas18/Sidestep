@@ -83,3 +83,10 @@ do {
     expect(check.send(0.48, 0.02), .step(.bottom, 2))
 }
 
+// Recognize backward seeking on the bottom edge.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.51, 0.02)
+    expect(check.send(0.33, 0.02), .step(.bottom, -2))
+}
+
