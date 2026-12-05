@@ -152,3 +152,10 @@ do {
     expect(check.send(0.98, 0.70), nil)
 }
 
+// Reject a contact whose finger identity changes mid-gesture.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.30)
+    expect(check.send(0.98, 0.70, finger: 2), nil)
+}
+
