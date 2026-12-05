@@ -90,3 +90,12 @@ do {
     expect(check.send(0.33, 0.02), .step(.bottom, -2))
 }
 
+// Cancel bottom-edge tracking when the browser leaves the foreground.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.30, 0.02)
+    _ = check.send(0.48, 0.02)
+    expect(check.send(0.69, 0.02, bottom: .off), nil)
+    precondition(!check.sliding)
+}
+
