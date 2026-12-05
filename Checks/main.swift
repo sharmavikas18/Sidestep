@@ -26,3 +26,10 @@ private func expect(_ actual: GestureAction?, _ expected: GestureAction?,
                  "Unexpected gesture on line \(line): \(String(describing: actual))")
 }
 
+// Recognize an upward volume slide.
+do {
+    var check = GestureCheck()
+    expect(check.send(0.98, 0.25), nil)
+    expect(check.send(0.98, 0.36), .step(.right, 2))
+}
+
