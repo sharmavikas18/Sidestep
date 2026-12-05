@@ -68,3 +68,10 @@ test("Leave ordinary keyboard shortcuts untouched", () => {
     const { press } = fixture();
     assert.equal(press("ArrowLeft"), false);
 });
+
+test("Leave function-key combinations untouched", () => {
+    const { press } = fixture();
+    for (const key of ["altKey", "ctrlKey", "metaKey", "shiftKey"]) {
+      assert.equal(press("F19", { [key]: true }), false);
+    }
+});
