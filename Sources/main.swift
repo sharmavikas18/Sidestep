@@ -1,26 +1,26 @@
 import AppKit
+import Combine
 import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let controller = Controller()
-    private let popover = NSPopover()
     private var statusItem: NSStatusItem?
     private var controlsWindow: NSWindow?
+    private var statusObservation: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.start()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let button = item.button {
-            let image = NSImage(systemSymbolName: "trackpad", accessibilityDescription: "Sidestep")
-            image?.isTemplate = true
-            button.image = image
-            button.target = self
-            button.action = #selector(togglePanel(_:))
-            button.toolTip = "Sidestep"
-        }
         statusItem = item
-        popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: Panel(controller: controller))
+        if let button = item.button {
+            button.target = self
+            button.action = #selector(handleStatusClick(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.setAccessibilityHelp("Click to turn gestures on or off. Right-click for controls.")
+        }
+        statusObservation = controller.$status.removeDuplicates().sink { [weak self] status in
+            self?.updateStatusItem(status: status)
+        }
 
         showControls()
     }
@@ -30,8 +30,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
     private func showControls() {
-        popover.performClose(nil)
         if controlsWindow == nil {
             let window = NSWindow(
                 contentRect: .zero, styleMask: [.titled, .closable],
@@ -51,12 +54,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.stop()
     }
 
-    @objc private func togglePanel(_ button: NSStatusBarButton) {
-        if popover.isShown {
-            popover.performClose(button)
+    @objc private func handleStatusClick(_ button: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+            showControls()
         } else {
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            controller.enabled.toggle()
         }
+    }
+
+    private func updateStatusItem(status: String) {
+        guard let button = statusItem?.button else { return }
+        let icon: SidestepIcon =
+            status == "Paused" ? .paused : status == "Gestures active" ? .active : .waiting
+        button.image = icon.image
+        button.toolTip = "Sidestep · \(status). Click to toggle; right-click for controls."
+        button.setAccessibilityLabel("Sidestep, \(status)")
     }
 }
 

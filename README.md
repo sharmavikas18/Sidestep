@@ -7,7 +7,7 @@ Sidestep is a macOS menu bar app that turns the edges of a trackpad into physica
 1. Unzip Sidestep, drag **Sidestep.app** into Applications, then open it.
 2. If shown, click **Allow Media Keys**. In **System Settings → Privacy & Security**, enable Sidestep under **Accessibility** (called **Device Control and Data Access** on some macOS versions). If an older Sidestep copy is already listed, use **+** to select the current app in **Applications**.
 3. If Sidestep asks for **Input Monitoring**, turn it on for Sidestep there too, then quit and reopen the app.
-4. Click the trackpad icon in the menu bar or reopen **Sidestep.app** to show its controls. Use the copy in Applications if you also have an extracted copy in Downloads.
+4. Close the controls window with the red button to leave Sidestep running in the menu bar. Click its trackpad icon to pause or resume gestures. Right-click the icon or reopen **Sidestep.app** to show the controls, where **Quit** closes Sidestep completely. Use the copy in Applications if you also have an extracted copy in Downloads.
 
 This build is locally signed. If macOS blocks it after it has been transferred to another Mac, use **System Settings → Privacy & Security → Open Anyway** for this build.
 
