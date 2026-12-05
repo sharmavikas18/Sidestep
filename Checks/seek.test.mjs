@@ -58,3 +58,8 @@ test("Ignore JavaScript-dispatched keyboard events", () => {
     assert.equal(press("F18", { isTrusted: false }), false);
     assert.equal(video.currentTime, 20);
 });
+
+test("Ignore keyboard autorepeat events in Chrome", () => {
+    const { press } = fixture();
+    assert.equal(press("F19", { repeat: true }), false);
+});
