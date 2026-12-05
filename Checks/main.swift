@@ -159,3 +159,11 @@ do {
     expect(check.send(0.98, 0.70, finger: 2), nil)
 }
 
+// Ignore initial movement perpendicular to the starting edge.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.28)
+    expect(check.send(0.70, 0.30), nil)
+    expect(check.send(0.95, 0.70), nil)
+}
+
