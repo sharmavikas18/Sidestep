@@ -48,3 +48,10 @@ do {
     expect(check.send(0.98, 0.27), .step(.right, -1))
 }
 
+// Recognize a screen brightness increase on the left edge.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.02, 0.36)
+    expect(check.send(0.02, 0.46), .step(.left, 2))
+}
+
