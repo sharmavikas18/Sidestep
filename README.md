@@ -7,7 +7,7 @@ Sidestep is a macOS menu bar app that turns the edges of a trackpad into physica
 1. Unzip Sidestep, drag **Sidestep.app** into Applications, then open it.
 2. Click **Open Accessibility Settings** in the Sidestep panel. Switch on Sidestep under **Privacy & Security → Accessibility**. If it is missing, use the **+** button to add it from Applications.
 3. If Sidestep asks for **Input Monitoring**, turn on Sidestep there too, then quit and reopen the app.
-4. Click the trackpad icon in the menu bar to open the panel at any time.
+4. Click the trackpad icon in the menu bar or reopen **Sidestep.app** to show its controls. Use the copy in Applications if you also have an extracted copy in Downloads.
 
 This build is locally signed. If macOS blocks it after it has been transferred to another Mac, use **System Settings → Privacy & Security → Open Anyway** for this build.
 

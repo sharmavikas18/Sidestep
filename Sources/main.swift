@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let controller = Controller()
     private let popover = NSPopover()
     private var statusItem: NSStatusItem?
+    private var controlsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.start()
@@ -21,9 +22,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(rootView: Panel(controller: controller))
 
-        if !controller.trusted || controller.needsInputMonitoring, let button = item.button {
-            togglePanel(button)
+        showControls()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        showControls()
+        return false
+    }
+
+    private func showControls() {
+        popover.performClose(nil)
+        if controlsWindow == nil {
+            let window = NSWindow(
+                contentRect: .zero, styleMask: [.titled, .closable],
+                backing: .buffered, defer: false
+            )
+            window.title = "Sidestep"
+            window.isReleasedWhenClosed = false
+            window.contentViewController = NSHostingController(rootView: Panel(controller: controller))
+            window.center()
+            controlsWindow = window
         }
+        controlsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
