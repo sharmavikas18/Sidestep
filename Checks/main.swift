@@ -120,3 +120,11 @@ do {
     expect(check.send(0.43, 0.03, bottom: .tracks), .step(.bottom, -1))
 }
 
+// Skip at most one media track per swipe.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.22, 0.03, bottom: .tracks)
+    _ = check.send(0.51, 0.03, bottom: .tracks)
+    expect(check.send(0.88, 0.03, bottom: .tracks), nil)
+}
+
