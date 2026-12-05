@@ -25,8 +25,8 @@ struct Panel: View {
 
     private var header: some View {
         HStack(spacing: 11) {
-            Image(systemName: "trackpad")
-                .font(.system(size: 18, weight: .medium))
+            Image(nsImage: SidestepIcon.active.image)
+                .renderingMode(.template)
                 .foregroundStyle(.white)
                 .frame(width: 38, height: 38)
                 .background(accent.gradient, in: RoundedRectangle(cornerRadius: 12))
