@@ -1,0 +1,217 @@
+import AppKit
+import ApplicationServices
+import ServiceManagement
+import SwiftUI
+
+final class Controller: ObservableObject {
+    private let defaults = UserDefaults.standard
+    private let trackpad = Trackpad()
+    private let cursor = CursorHold()
+    private lazy var keyboard = KeyboardLight()
+    private var gesture = GestureEngine()
+    private var timer: Timer?
+    private var lastFrame = 0.0
+    private var trackpadStatus = TrackpadStatus.unavailable
+    private var inputAccess = false
+    private var sleeping = false
+
+    @Published private(set) var trusted = false
+    @Published private(set) var needsInputMonitoring = false
+    @Published private(set) var status = "Starting…"
+    @Published private(set) var lastAction: String?
+    @Published private(set) var loginNote: String?
+    @Published private(set) var startsAtLogin = false
+
+    @Published var showSettings = false
+    @Published var showYouTubeSetup = false
+
+    @Published var enabled = true {
+        didSet { defaults.set(enabled, forKey: "enabled"); refresh() }
+    }
+    @Published var width = 0.09 {
+        didSet { defaults.set(width, forKey: "width"); resetGesture() }
+    }
+    @Published var bottom = BottomMode.youtube {
+        didSet { defaults.set(bottom.rawValue, forKey: "bottom"); resetGesture() }
+    }
+    @Published var optionRequired = false {
+        didSet { defaults.set(optionRequired, forKey: "optionRequired"); resetGesture() }
+    }
+    @Published var haptics = true {
+        didSet { defaults.set(haptics, forKey: "haptics") }
+    }
+    @Published var holdPointer = true {
+        didSet { defaults.set(holdPointer, forKey: "holdPointer"); refresh() }
+    }
+    @Published var muteCorner = true {
+        didSet { defaults.set(muteCorner, forKey: "muteCorner"); resetGesture() }
+    }
+
+    init() {
+        defaults.register(defaults: ["enabled": true, "width": 0.09,
+                                     "bottom": BottomMode.youtube.rawValue,
+                                     "haptics": true, "muteCorner": true, "holdPointer": true])
+        enabled = defaults.bool(forKey: "enabled")
+        width = min(0.17, max(0.045, defaults.double(forKey: "width")))
+        bottom = BottomMode(rawValue: defaults.string(forKey: "bottom") ?? "") ?? .youtube
+        optionRequired = defaults.bool(forKey: "optionRequired")
+        haptics = defaults.bool(forKey: "haptics")
+        holdPointer = defaults.bool(forKey: "holdPointer")
+        muteCorner = defaults.bool(forKey: "muteCorner")
+    }
+
+    func start() {
+        trackpad.onFrame = { [weak self] frame in self?.receive(frame) }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil
+        )
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil
+        )
+        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        refresh()
+    }
+
+    func stop() {
+        timer?.invalidate()
+        trackpad.stop()
+        cursor.remove()
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+    }
+
+    func requestAccess() {
+        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func requestInputMonitoring() {
+        _ = CGRequestListenEventAccess()
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func rescan() {
+        trackpad.stop()
+        trackpadStatus = .unavailable
+        resetGesture()
+        refresh()
+    }
+
+    func refreshLogin() {
+        startsAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    func setLogin(_ enabled: Bool) {
+        do {
+            if enabled { try SMAppService.mainApp.register() }
+            else { try SMAppService.mainApp.unregister() }
+            loginNote = SMAppService.mainApp.status == .requiresApproval
+                ? "Finish enabling Sidestep in System Settings → Login Items." : nil
+        } catch {
+            loginNote = "Move Sidestep to Applications to enable Open at Login."
+        }
+        refreshLogin()
+    }
+
+    @objc private func sleep() {
+        sleeping = true
+        refresh()
+    }
+
+    @objc private func wake() {
+        sleeping = false
+        refresh()
+    }
+
+    private func tick() {
+        if trusted != AXIsProcessTrusted() ||
+            (needsInputMonitoring && inputAccess != CGPreflightListenEventAccess()) {
+            refresh()
+        }
+        if lastFrame > 0 && ProcessInfo.processInfo.systemUptime - lastFrame > 0.25 {
+            lastFrame = 0
+            resetGesture()
+        }
+    }
+
+    private func refresh() {
+        trusted = AXIsProcessTrusted()
+        if enabled && trusted && !sleeping {
+            trackpadStatus = trackpad.start()
+        } else {
+            trackpad.stop()
+            trackpadStatus = .unavailable
+            resetGesture()
+        }
+
+        inputAccess = CGPreflightListenEventAccess()
+        needsInputMonitoring = trackpadStatus == .permissionRequired
+        if !enabled { status = "Paused" }
+        else if !trusted { status = "Accessibility access required" }
+        else if sleeping { status = "Sleeping" }
+        else if needsInputMonitoring { status = "Input Monitoring access required" }
+        else if trackpadStatus != .ready { status = "No supported trackpad detected" }
+        else { status = "Gestures active" }
+
+        if holdPointer && trackpadStatus == .ready { _ = cursor.install() }
+        else { cursor.remove() }
+    }
+
+    private func resetGesture() {
+        gesture.reset()
+        cursor.active = false
+    }
+
+    private func receive(_ frame: TouchFrame) {
+        guard enabled, trusted else { return }
+        lastFrame = ProcessInfo.processInfo.systemUptime
+        let canStart = !optionRequired || CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate)
+        let activeBottom: BottomMode =
+            bottom == .youtube && NSWorkspace.shared.frontmostApplication?.bundleIdentifier != YouTubeControl.browserID
+            ? .off : bottom
+        let action = gesture.receive(frame, width: width, bottom: activeBottom,
+                                     canStart: canStart, muteEnabled: muteCorner)
+        cursor.active = gesture.isSliding
+        guard let action else { return }
+
+        switch action {
+        case .mute:
+            MediaKey.mute.post()
+            lastAction = "Mute toggled"
+        case .step(let edge, let steps):
+            let increase = steps > 0
+            switch edge {
+            case .right:
+                post(increase ? .volumeUp : .volumeDown, count: abs(steps))
+                lastAction = increase ? "Volume up" : "Volume down"
+            case .left:
+                post(increase ? .displayUp : .displayDown, count: abs(steps))
+                lastAction = increase ? "Screen brighter" : "Screen dimmer"
+            case .top:
+                if !keyboard.adjust(steps) {
+                    post(increase ? .keyLightUp : .keyLightDown, count: abs(steps))
+                }
+                lastAction = increase ? "Keyboard brighter" : "Keyboard dimmer"
+            case .bottom:
+                if bottom == .youtube {
+                    YouTubeControl.post(steps)
+                    lastAction = increase ? "Seek forward" : "Seek backward"
+                } else {
+                    post(increase ? .nextTrack : .previousTrack, count: 1)
+                    lastAction = increase ? "Next track" : "Previous track"
+                }
+            }
+        }
+        if haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+    }
+
+    private func post(_ key: MediaKey, count: Int) {
+        for _ in 0..<count { key.post() }
+    }
+}
