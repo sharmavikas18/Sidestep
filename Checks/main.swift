@@ -76,3 +76,10 @@ do {
     expect(check.send(0.50, 0.98), .step(.top, -2))
 }
 
+// Recognize forward seeking on the bottom edge.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.30, 0.02)
+    expect(check.send(0.48, 0.02), .step(.bottom, 2))
+}
+
