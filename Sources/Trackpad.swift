@@ -18,22 +18,32 @@ enum TrackpadStatus: String {
     case ready, unavailable, permissionRequired
 }
 
+extension TouchFrame {
+    init(device: UInt, rawContacts: UnsafeRawPointer?, rawCount: Int, time: TimeInterval) {
+        self.init(device: device, count: 0, finger: 0, x: 0, y: 0, time: time)
+        guard let rawContacts else { return }
+        for index in 0..<rawCount {
+            let contact = rawContacts.advanced(by: index * 96)
+            let phase = contact.load(fromByteOffset: 20, as: Int32.self)
+            // 3 and 4 are make-touch and touching. In-range and lift frames can still have coordinates.
+            guard phase == 3 || phase == 4 else { continue }
+            count += 1
+            if count == 1 {
+                // The path ID is stable until lift. The classified finger ID at offset 24 can change.
+                finger = contact.load(fromByteOffset: 16, as: Int32.self)
+                x = Double(contact.load(fromByteOffset: 32, as: Float.self))
+                y = Double(contact.load(fromByteOffset: 36, as: Float.self))
+            }
+        }
+    }
+}
+
 private let contacts: ContactCallback = { device, data, count, timestamp, _ in
     guard let device, (0...32).contains(count) else { return 0 }
-    var frame = TouchFrame(device: UInt(bitPattern: device), count: Int(count), finger: 0,
-                           x: 0, y: 0, time: timestamp)
-    if count == 1 {
-        guard let data else { return 0 }
-        let state = data.load(fromByteOffset: 20, as: Int32.self)
-        if state >= 5 { frame.count = 0 }
-        // The normalized point is the first XY pair in the contact's motion vector.
-        frame.finger = data.load(fromByteOffset: 24, as: Int32.self)
-        frame.x = Double(data.load(fromByteOffset: 32, as: Float.self))
-        frame.y = Double(data.load(fromByteOffset: 36, as: Float.self))
-    }
-    let snapshot = frame
+    let frame = TouchFrame(device: UInt(bitPattern: device), rawContacts: data,
+                           rawCount: Int(count), time: timestamp)
     let receivedAt = ProcessInfo.processInfo.systemUptime
-    DispatchQueue.main.async { Trackpad.route(snapshot, receivedAt: receivedAt) }
+    DispatchQueue.main.async { Trackpad.route(frame, receivedAt: receivedAt) }
     return 0 // Keep macOS's own trackpad gesture recognition active.
 }
 

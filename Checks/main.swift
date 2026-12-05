@@ -212,3 +212,42 @@ do {
     expect(check.send(count: 0, mute: false), nil)
 }
 
+// The touch path stays the same while the hardware classifies which finger landed.
+private func rawFrame(_ contacts: [(path: Int32, phase: Int32, finger: Int32, x: Float, y: Float)],
+                      time: Double) -> TouchFrame {
+    let bytes = UnsafeMutableRawPointer.allocate(byteCount: 96 * max(1, contacts.count), alignment: 8)
+    defer { bytes.deallocate() }
+    for (index, contact) in contacts.enumerated() {
+        let base = bytes.advanced(by: 96 * index)
+        base.storeBytes(of: contact.path, toByteOffset: 16, as: Int32.self)
+        base.storeBytes(of: contact.phase, toByteOffset: 20, as: Int32.self)
+        base.storeBytes(of: contact.finger, toByteOffset: 24, as: Int32.self)
+        base.storeBytes(of: contact.x, toByteOffset: 32, as: Float.self)
+        base.storeBytes(of: contact.y, toByteOffset: 36, as: Float.self)
+    }
+    return TouchFrame(device: 1, rawContacts: UnsafeRawPointer(bytes), rawCount: contacts.count, time: time)
+}
+
+do {
+    var gesture = GestureEngine()
+    let frames = [
+        rawFrame([(7, 1, 0, 0.97, 0.50)], time: 0.01),
+        rawFrame([(7, 3, 12, 0.97, 0.51)], time: 0.02),
+        rawFrame([(7, 4, 3, 0.98, 0.62)], time: 0.14),
+        rawFrame([(7, 6, 4, 0.98, 0.63)], time: 0.15)
+    ]
+    precondition(frames.map(\.count) == [0, 1, 1, 0])
+    precondition(frames[1].finger == frames[2].finger)
+    let results = frames.map {
+        gesture.receive($0, width: 0.09, bottom: .youtube, canStart: true, muteEnabled: true)
+    }
+    precondition(results == [nil, nil, .step(.right, 2), nil])
+    precondition(!gesture.isSliding)
+}
+
+do {
+    let hoverAndTouch = rawFrame([(2, 2, 0, 0.42, 0.5), (7, 4, 3, 0.98, 0.6)], time: 0.32)
+    let twoTouches = rawFrame([(2, 3, 2, 0.42, 0.5), (7, 4, 3, 0.98, 0.6)], time: 0.33)
+    precondition(hoverAndTouch.count == 1 && hoverAndTouch.finger == 7)
+    precondition(twoTouches.count == 2)
+}
