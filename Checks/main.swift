@@ -69,3 +69,10 @@ do {
     expect(check.send(0.50, 0.98), .step(.top, 2))
 }
 
+// Recognize a keyboard light decrease on the top edge.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.60, 0.98)
+    expect(check.send(0.50, 0.98), .step(.top, -2))
+}
+
