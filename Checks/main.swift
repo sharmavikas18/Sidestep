@@ -33,3 +33,10 @@ do {
     expect(check.send(0.98, 0.36), .step(.right, 2))
 }
 
+// Recognize a downward volume slide.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.70)
+    expect(check.send(0.98, 0.60), .step(.right, -2))
+}
+
