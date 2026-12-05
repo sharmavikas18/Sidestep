@@ -38,3 +38,10 @@ test("Seek five seconds backward with F18", () => {
     assert.equal(press("F18"), true);
     assert.equal(video.currentTime, 15);
 });
+
+test("Clamp forward seeking to the end of the video", () => {
+    const { press, video } = fixture();
+    video.currentTime = 29;
+    assert.equal(press("F19"), true);
+    assert.equal(video.currentTime, 30);
+});
