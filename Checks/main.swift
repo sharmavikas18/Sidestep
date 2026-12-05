@@ -113,3 +113,10 @@ do {
     expect(check.send(0.51, 0.03, bottom: .tracks), .step(.bottom, 1))
 }
 
+// Recognize a swipe to the previous media track.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.72, 0.03, bottom: .tracks)
+    expect(check.send(0.43, 0.03, bottom: .tracks), .step(.bottom, -1))
+}
+
