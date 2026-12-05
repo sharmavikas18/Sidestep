@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { runInNewContext } from "node:vm";
+
+const source = readFileSync(new URL("../Chrome/seek.js", import.meta.url), "utf8");
+
+function fixture() {
+  const video = { currentTime: 20, seekable: { length: 1, start: () => 0, end: () => 30 } };
+  const player = { querySelector: () => video, classList: { contains: () => false } };
+  const document = { visibilityState: "visible", querySelector: () => player };
+  let listener;
+  runInNewContext(source, {
+    document,
+    window: { addEventListener(_type, callback) { listener = callback; } }
+  });
+
+  function press(code, options = {}) {
+    let handled = false;
+    listener({
+      code, isTrusted: true, preventDefault() { handled = true; },
+      stopImmediatePropagation() {}, ...options
+    });
+    return handled;
+  }
+
+  return { video, player, document, press };
+}
