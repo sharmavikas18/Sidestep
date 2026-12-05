@@ -37,3 +37,7 @@ The companion runs on `www.youtube.com`. It seeks through the current video and 
 With the Xcode Command Line Tools installed, run `./build.sh`. The signed app appears in `build/Sidestep.app`. To build for one architecture, set `SIDESTEP_ARCHS=arm64` or `SIDESTEP_ARCHS=x86_64`.
 
 Sidestep uses macOS’s private MultitouchSupport framework for trackpad positions and CoreBrightness for keyboard backlight. macOS updates can change either interface, and some displays, audio outputs, and keyboard hardware handle system media controls differently.
+
+## Checks
+
+Run `./check.sh` with the Xcode Command Line Tools and Node.js installed.
