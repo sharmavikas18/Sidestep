@@ -58,11 +58,16 @@ final class KeyboardLight {
 }
 
 enum YouTubeControl {
-    static let browserID = "com.google.Chrome"
+    private static let browserIDs: Set<String> = ["com.google.Chrome", "com.brave.Browser"]
+
+    static func supports(_ application: NSRunningApplication?) -> Bool {
+        guard let id = application?.bundleIdentifier else { return false }
+        return browserIDs.contains(id)
+    }
 
     static func post(_ steps: Int) {
         guard let browser = NSWorkspace.shared.frontmostApplication,
-              browser.bundleIdentifier == browserID else { return }
+              supports(browser) else { return }
         let key = CGKeyCode(steps > 0 ? kVK_F19 : kVK_F18)
         for _ in 0..<abs(steps) {
             for pressed in [true, false] {
