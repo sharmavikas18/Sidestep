@@ -64,7 +64,8 @@ if CommandLine.arguments.contains("--self-check") {
     let trackpad = Trackpad()
     print("Trackpad stream: \(trackpad.start().rawValue)")
     print("Keyboard backlight level: \(KeyboardLight().level().map { String($0) } ?? "unavailable")")
-    print("Accessibility: \(AXIsProcessTrusted() ? "granted" : "not granted")")
+    print("Input Monitoring: \(CGPreflightListenEventAccess() ? "granted" : "not granted")")
+    print("Media key posting: \(CGPreflightPostEventAccess() ? "granted" : "not granted")")
     trackpad.stop()
 } else {
     let app = NSApplication.shared
