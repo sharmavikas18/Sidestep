@@ -144,3 +144,11 @@ do {
     precondition(!check.sliding)
 }
 
+// Cancel a gesture when a second finger is detected.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.30)
+    _ = check.send(count: 2)
+    expect(check.send(0.98, 0.70), nil)
+}
+
