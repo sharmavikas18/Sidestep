@@ -1,5 +1,4 @@
 import AppKit
-import ApplicationServices
 import ServiceManagement
 import SwiftUI
 
@@ -13,9 +12,10 @@ final class Controller: ObservableObject {
     private var lastFrame = 0.0
     private var trackpadStatus = TrackpadStatus.unavailable
     private var inputAccess = false
+    private var lastPermissionCheck = 0.0
     private var sleeping = false
 
-    @Published private(set) var trusted = false
+    @Published private(set) var canPostEvents = false
     @Published private(set) var needsInputMonitoring = false
     @Published private(set) var status = "Starting…"
     @Published private(set) var lastAction: String?
@@ -82,8 +82,7 @@ final class Controller: ObservableObject {
     }
 
     func requestAccess() {
-        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+        _ = CGRequestPostEventAccess()
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
@@ -130,19 +129,23 @@ final class Controller: ObservableObject {
     }
 
     private func tick() {
-        if trusted != AXIsProcessTrusted() ||
-            (needsInputMonitoring && inputAccess != CGPreflightListenEventAccess()) {
-            refresh()
+        let now = ProcessInfo.processInfo.systemUptime
+        if now - lastPermissionCheck >= 1 {
+            lastPermissionCheck = now
+            if canPostEvents != CGPreflightPostEventAccess() ||
+                (trackpadStatus == .permissionRequired && inputAccess != CGPreflightListenEventAccess()) {
+                refresh()
+            }
         }
-        if lastFrame > 0 && ProcessInfo.processInfo.systemUptime - lastFrame > 0.25 {
+        if lastFrame > 0 && now - lastFrame > 0.25 {
             lastFrame = 0
             resetGesture()
         }
     }
 
     private func refresh() {
-        trusted = AXIsProcessTrusted()
-        if enabled && trusted && !sleeping {
+        canPostEvents = CGPreflightPostEventAccess()
+        if enabled && !sleeping {
             trackpadStatus = trackpad.start()
         } else {
             trackpad.stop()
@@ -151,15 +154,16 @@ final class Controller: ObservableObject {
         }
 
         inputAccess = CGPreflightListenEventAccess()
-        needsInputMonitoring = trackpadStatus == .permissionRequired
+        needsInputMonitoring = trackpadStatus == .permissionRequired && !inputAccess
         if !enabled { status = "Paused" }
-        else if !trusted { status = "Accessibility access required" }
         else if sleeping { status = "Sleeping" }
         else if needsInputMonitoring { status = "Input Monitoring access required" }
+        else if trackpadStatus == .permissionRequired { status = "Trackpad access blocked. Reopen Sidestep." }
         else if trackpadStatus != .ready { status = "No supported trackpad detected" }
+        else if !canPostEvents { status = "Media key access required" }
         else { status = "Gestures active" }
 
-        if holdPointer && trackpadStatus == .ready { _ = cursor.install() }
+        if holdPointer && canPostEvents && trackpadStatus == .ready { _ = cursor.install() }
         else { cursor.remove() }
     }
 
@@ -169,7 +173,7 @@ final class Controller: ObservableObject {
     }
 
     private func receive(_ frame: TouchFrame) {
-        guard enabled, trusted else { return }
+        guard enabled else { return }
         lastFrame = ProcessInfo.processInfo.systemUptime
         let canStart = !optionRequired || CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate)
         let activeBottom: BottomMode =
@@ -177,8 +181,12 @@ final class Controller: ObservableObject {
             ? .off : bottom
         let action = gesture.receive(frame, width: width, bottom: activeBottom,
                                      canStart: canStart, muteEnabled: muteCorner)
-        cursor.active = gesture.isSliding
+        cursor.active = canPostEvents && gesture.isSliding
         guard let action else { return }
+        guard canPostEvents else {
+            lastAction = "Gesture detected · media keys blocked"
+            return
+        }
 
         switch action {
         case .mute:

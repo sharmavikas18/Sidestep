@@ -131,11 +131,12 @@ struct Panel: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 11) {
-            if !controller.trusted {
-                Button("Open Accessibility Settings") { controller.requestAccess() }
+            if !controller.canPostEvents {
+                Button("Allow Media Keys") { controller.requestAccess() }
                     .buttonStyle(.borderedProminent)
                     .help("Allow Sidestep to send media keys and control the pointer")
-            } else if controller.needsInputMonitoring {
+            }
+            if controller.needsInputMonitoring {
                 Button("Open Input Monitoring Settings") { controller.requestInputMonitoring() }
                     .buttonStyle(.borderedProminent)
                     .help("Allow Sidestep to read trackpad touches")
