@@ -1,0 +1,28 @@
+import Foundation
+
+private struct GestureCheck {
+    private var engine = GestureEngine()
+    private var time = 0.0
+    var sliding: Bool { engine.isSliding }
+
+    mutating func send(_ x: Double = 0, _ y: Double = 0, count: Int = 1,
+                       finger: Int32 = 1, bottom: BottomMode = .youtube,
+                       allowed: Bool = true, mute: Bool = true,
+                       delay: Double = 0.01) -> GestureAction? {
+        time += delay
+        let frame = TouchFrame(device: 1, count: count, finger: finger, x: x, y: y, time: time)
+        return engine.receive(frame, width: 0.09, bottom: bottom,
+                              canStart: allowed, muteEnabled: mute)
+    }
+
+    mutating func reset() {
+        engine.reset()
+    }
+}
+
+private func expect(_ actual: GestureAction?, _ expected: GestureAction?,
+                    line: UInt = #line) {
+    precondition(actual == expected,
+                 "Unexpected gesture on line \(line): \(String(describing: actual))")
+}
+
