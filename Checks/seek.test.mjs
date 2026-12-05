@@ -99,3 +99,10 @@ test("Handle YouTube pages with no active player", () => {
     document.querySelector = () => null;
     assert.equal(press("F19"), false);
 });
+
+test("Keep playback unchanged when the seek target is invalid", () => {
+    const { press, video } = fixture();
+    video.seekable.end = () => NaN;
+    assert.equal(press("F19"), false);
+    assert.equal(video.currentTime, 20);
+});
