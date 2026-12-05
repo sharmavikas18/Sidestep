@@ -203,3 +203,12 @@ do {
     expect(check.send(count: 0), nil)
 }
 
+// Leave corner taps inactive when corner mute is disabled.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.98, mute: false)
+    _ = check.send(count: 0, mute: false)
+    _ = check.send(0.98, 0.98, mute: false)
+    expect(check.send(count: 0, mute: false), nil)
+}
+
