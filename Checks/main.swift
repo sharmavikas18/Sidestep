@@ -167,3 +167,11 @@ do {
     expect(check.send(0.95, 0.70), nil)
 }
 
+// Ignore contacts that enter the edge after starting in the center.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.50, 0.50)
+    expect(check.send(0.98, 0.53), nil)
+    expect(check.send(0.98, 0.70), nil)
+}
+
