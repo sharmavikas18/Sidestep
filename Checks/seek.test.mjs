@@ -45,3 +45,10 @@ test("Clamp forward seeking to the end of the video", () => {
     assert.equal(press("F19"), true);
     assert.equal(video.currentTime, 30);
 });
+
+test("Clamp backward seeking to the start of the video", () => {
+    const { press, video } = fixture();
+    video.currentTime = 2;
+    assert.equal(press("F18"), true);
+    assert.equal(video.currentTime, 0);
+});
