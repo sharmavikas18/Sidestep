@@ -128,3 +128,10 @@ do {
     expect(check.send(0.88, 0.03, bottom: .tracks), nil)
 }
 
+// Require the activation modifier before the finger lands.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.30, allowed: false)
+    expect(check.send(0.98, 0.70, allowed: true), nil)
+}
+
