@@ -93,3 +93,9 @@ test("Ignore media that has no seekable range", () => {
     video.seekable.length = 0;
     assert.equal(press("F18"), false);
 });
+
+test("Handle YouTube pages with no active player", () => {
+    const { press, document } = fixture();
+    document.querySelector = () => null;
+    assert.equal(press("F19"), false);
+});
