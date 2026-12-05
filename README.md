@@ -18,15 +18,15 @@ This build is locally signed. If macOS blocks it after it has been transferred t
 | Right edge | Slide up or down for volume. |
 | Left edge | Slide up or down for screen brightness. |
 | Top edge | Slide right or left for keyboard backlight. |
-| Bottom edge | Slide right or left to move through the active YouTube video in Chrome by five seconds per step. |
+| Bottom edge | Slide right or left to move through the active YouTube video in Chrome or Brave by five seconds per step. |
 | Top-right corner | Double-tap to mute or unmute. |
 
 Use one finger and begin inside the edge. In **Settings**, adjust the edge width, require the Option key, toggle haptics or pointer hold, or change the bottom edge to **Media tracks** for previous and next track.
 
-## Enable YouTube scrubbing in Chrome
+## Enable YouTube scrubbing in Chrome or Brave
 
-1. In Google Chrome, open `chrome://extensions`.
-2. Turn on **Developer mode**, click **Load unpacked**, and select the **Sidestep for Chrome** folder from the zip. Keep that folder on your Mac.
+1. Open `brave://extensions` in Brave or `chrome://extensions` in Google Chrome.
+2. Turn on **Developer mode**, click **Load unpacked**, and select the **Sidestep for Chrome** folder from the zip. The folder works in both browsers. Keep it on your Mac.
 3. Reload the YouTube tab and click into it. In Sidestep, leave **Settings → Bottom edge** set to **YouTube**.
 4. With the video tab in front, slide horizontally along the bottom edge.
 

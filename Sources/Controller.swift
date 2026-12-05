@@ -177,7 +177,7 @@ final class Controller: ObservableObject {
         lastFrame = ProcessInfo.processInfo.systemUptime
         let canStart = !optionRequired || CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate)
         let activeBottom: BottomMode =
-            bottom == .youtube && NSWorkspace.shared.frontmostApplication?.bundleIdentifier != YouTubeControl.browserID
+            bottom == .youtube && !YouTubeControl.supports(NSWorkspace.shared.frontmostApplication)
             ? .off : bottom
         let action = gesture.receive(frame, width: width, bottom: activeBottom,
                                      canStart: canStart, muteEnabled: muteCorner)

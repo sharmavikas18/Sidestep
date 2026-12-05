@@ -142,7 +142,7 @@ struct Panel: View {
                     .help("Allow Sidestep to read trackpad touches")
             }
             if controller.showYouTubeSetup {
-                Text("In Chrome, open Extensions → Manage Extensions, turn on Developer mode, then choose Load unpacked and select the Sidestep for Chrome folder. Reload YouTube.")
+                Text("Open brave://extensions in Brave or chrome://extensions in Chrome. Turn on Developer mode, choose Load unpacked, then select the Sidestep for Chrome folder. Reload YouTube.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
