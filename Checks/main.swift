@@ -194,3 +194,12 @@ do {
     expect(check.send(count: 0), .mute)
 }
 
+// Reject a tap pair that exceeds the double-tap interval.
+do {
+    var check = GestureCheck()
+    _ = check.send(0.98, 0.98)
+    _ = check.send(count: 0)
+    _ = check.send(0.98, 0.98, delay: 0.45)
+    expect(check.send(count: 0), nil)
+}
+
