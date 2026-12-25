@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Combine
 import SwiftUI
 
@@ -73,6 +74,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+private func runApp() throws {
+    let app = NSApplication.shared
+    let identifier = Bundle.main.bundleIdentifier ?? "com.sidestep.trackpad"
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(identifier + ".lock")
+    let lock = try InstanceLock(at: url)
+
+    // Older versions don't take the lock. Only redirect to a finished launch
+    // so simultaneous launches cannot both defer to each other.
+    if let existing = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+        .first(where: { $0.processIdentifier != getpid() && $0.isFinishedLaunching && !$0.isTerminated }) {
+        let reopen = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass),
+                                           eventID: AEEventID(kAEReopenApplication),
+                                           targetDescriptor: NSAppleEventDescriptor(processIdentifier: existing.processIdentifier),
+                                           returnID: AEReturnID(kAutoGenerateReturnID),
+                                           transactionID: AETransactionID(kAnyTransactionID))
+        do {
+            _ = try reopen.sendEvent(options: [.noReply, .neverInteract], timeout: 1)
+        } catch {
+            existing.activate(options: [.activateIgnoringOtherApps])
+        }
+        return
+    }
+
+    guard let lock else { return }
+    withExtendedLifetime(lock) {
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+}
+
 if CommandLine.arguments.contains("--self-check") {
     let trackpad = Trackpad()
     print("Trackpad stream: \(trackpad.start().rawValue)")
@@ -81,9 +114,10 @@ if CommandLine.arguments.contains("--self-check") {
     print("Media key posting: \(CGPreflightPostEventAccess() ? "granted" : "not granted")")
     trackpad.stop()
 } else {
-    let app = NSApplication.shared
-    let delegate = AppDelegate()
-    app.delegate = delegate
-    app.setActivationPolicy(.accessory)
-    app.run()
+    do {
+        try runApp()
+    } catch {
+        NSAlert(error: error).runModal()
+        exit(EXIT_FAILURE)
+    }
 }
