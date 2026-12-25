@@ -1,17 +1,47 @@
 import Foundation
 
-enum Edge: Int, CaseIterable {
+enum Edge: String, CaseIterable {
     case left, right, top, bottom
 
     var horizontal: Bool { self == .top || self == .bottom }
 }
 
-enum BottomMode: String, CaseIterable, Identifiable {
+enum EdgeAction: String, CaseIterable, Identifiable {
+    case volume = "Volume"
+    case display = "Screen brightness"
+    case keyboard = "Keyboard light"
     case youtube = "YouTube"
     case tracks = "Media tracks"
     case off = "Off"
 
     var id: Self { self }
+}
+
+struct EdgeMappings {
+    private var values: [Edge: EdgeAction] = [
+        .left: .display, .right: .volume, .top: .keyboard, .bottom: .youtube
+    ]
+
+    init(defaults: UserDefaults? = nil) {
+        guard let defaults else { return }
+        for edge in Edge.allCases {
+            // Reuse the original bottom preference for existing installations.
+            if let name = defaults.string(forKey: edge.rawValue), let action = EdgeAction(rawValue: name) {
+                values[edge] = action
+            }
+        }
+    }
+
+    subscript(edge: Edge) -> EdgeAction {
+        get { values[edge] ?? .off }
+        set { values[edge] = newValue }
+    }
+
+    func save(to defaults: UserDefaults) {
+        for edge in Edge.allCases { defaults.set(self[edge].rawValue, forKey: edge.rawValue) }
+    }
+
+    var usesYouTube: Bool { values.values.contains(.youtube) }
 }
 
 struct TouchFrame {
@@ -24,7 +54,7 @@ struct TouchFrame {
 }
 
 enum GestureAction: Equatable {
-    case step(Edge, Int)
+    case step(EdgeAction, Int)
     case mute
 }
 
@@ -32,6 +62,7 @@ struct GestureEngine {
     private struct Contact {
         let start: TouchFrame
         let edge: Edge
+        let action: EdgeAction
         var anchor: Double
         var largestMotion = 0.0
         var isSliding = false
@@ -58,7 +89,8 @@ struct GestureEngine {
         cornerTap = nil
     }
 
-    mutating func receive(_ frame: TouchFrame, width: Double, bottom: BottomMode,
+    mutating func receive(_ frame: TouchFrame, width: Double, mappings: EdgeMappings,
+                          youtubeAvailable: Bool = true,
                           canStart: Bool, muteEnabled: Bool) -> GestureAction? {
         if frame.count == 0 {
             defer { state = .idle }
@@ -86,17 +118,25 @@ struct GestureEngine {
 
         switch state {
         case .idle:
-            guard canStart, let edge = edgeAt(frame, width: width, bottom: bottom) else {
+            guard canStart, let edge = edgeAt(frame, width: width) else {
                 cancel()
                 return nil
             }
-            state = .tracking(Contact(start: frame, edge: edge, anchor: axis(frame, edge)))
+            let action = mappings[edge]
+            let available = action != .off && (action != .youtube || youtubeAvailable)
+            // The corner shortcut is independent of either adjacent slide.
+            guard available || (muteEnabled && frame.x >= 1 - width && frame.y >= 1 - width) else {
+                cancel()
+                return nil
+            }
+            state = .tracking(Contact(start: frame, edge: edge, action: available ? action : .off,
+                                      anchor: axis(frame, edge)))
             return nil
         case .waitForLift:
             return nil
         case .tracking(var contact):
             guard contact.start.device == frame.device, contact.start.finger == frame.finger, canStart,
-                  contact.edge != .bottom || bottom != .off else {
+                  contact.action != .youtube || youtubeAvailable else {
                 cancel()
                 return nil
             }
@@ -111,9 +151,12 @@ struct GestureEngine {
             }
 
             let step: Double
-            switch (contact.edge, bottom) {
-            case (.bottom, .tracks): step = 0.18
-            case (.bottom, .youtube): step = 0.085
+            switch contact.action {
+            case .off:
+                state = .tracking(contact)
+                return nil
+            case .tracks: step = 0.18
+            case .youtube: step = 0.085
             default: step = 0.045
             }
 
@@ -127,14 +170,14 @@ struct GestureEngine {
 
             cornerTap = nil
             let direction = delta > 0 ? 1 : -1
-            if contact.edge == .bottom && bottom == .tracks {
+            if contact.action == .tracks {
                 state = .waitForLift
-                return .step(.bottom, direction)
+                return .step(.tracks, direction)
             }
             contact.isSliding = true
             contact.anchor += Double(steps * direction) * step
             state = .tracking(contact)
-            return .step(contact.edge, direction * steps)
+            return .step(contact.action, direction * steps)
         }
     }
 
@@ -142,13 +185,13 @@ struct GestureEngine {
         edge.horizontal ? frame.x : frame.y
     }
 
-    private func edgeAt(_ frame: TouchFrame, width: Double, bottom: BottomMode) -> Edge? {
+    private func edgeAt(_ frame: TouchFrame, width: Double) -> Edge? {
         let distances: [(Edge, Double)] = [
             (.left, frame.x), (.right, 1 - frame.x),
             (.top, 1 - frame.y), (.bottom, frame.y)
         ]
         return distances
-            .filter { $0.1 <= width && ($0.0 != .bottom || bottom != .off) }
+            .filter { $0.1 <= width }
             .min { $0.1 < $1.1 }?.0
     }
 }

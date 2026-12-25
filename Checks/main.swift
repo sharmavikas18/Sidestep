@@ -6,12 +6,14 @@ private struct GestureCheck {
     var sliding: Bool { engine.isSliding }
 
     mutating func send(_ x: Double = 0, _ y: Double = 0, count: Int = 1,
-                       finger: Int32 = 1, bottom: BottomMode = .youtube,
+                       finger: Int32 = 1, bottom: EdgeAction = .youtube, youtubeAvailable: Bool = true,
                        allowed: Bool = true, mute: Bool = true,
                        delay: Double = 0.01) -> GestureAction? {
         time += delay
         let frame = TouchFrame(device: 1, count: count, finger: finger, x: x, y: y, time: time)
-        return engine.receive(frame, width: 0.09, bottom: bottom,
+        var mappings = EdgeMappings()
+        mappings[.bottom] = bottom
+        return engine.receive(frame, width: 0.09, mappings: mappings, youtubeAvailable: youtubeAvailable,
                               canStart: allowed, muteEnabled: mute)
     }
 
@@ -30,14 +32,14 @@ private func expect(_ actual: GestureAction?, _ expected: GestureAction?,
 do {
     var check = GestureCheck()
     expect(check.send(0.98, 0.25), nil)
-    expect(check.send(0.98, 0.36), .step(.right, 2))
+    expect(check.send(0.98, 0.36), .step(.volume, 2))
 }
 
 // Recognize a downward volume slide.
 do {
     var check = GestureCheck()
     _ = check.send(0.98, 0.70)
-    expect(check.send(0.98, 0.60), .step(.right, -2))
+    expect(check.send(0.98, 0.60), .step(.volume, -2))
 }
 
 // Track direction changes within a volume slide.
@@ -45,49 +47,49 @@ do {
     var check = GestureCheck()
     _ = check.send(0.98, 0.25)
     _ = check.send(0.98, 0.36)
-    expect(check.send(0.98, 0.27), .step(.right, -1))
+    expect(check.send(0.98, 0.27), .step(.volume, -1))
 }
 
 // Recognize a screen brightness increase on the left edge.
 do {
     var check = GestureCheck()
     _ = check.send(0.02, 0.36)
-    expect(check.send(0.02, 0.46), .step(.left, 2))
+    expect(check.send(0.02, 0.46), .step(.display, 2))
 }
 
 // Recognize a screen brightness decrease on the left edge.
 do {
     var check = GestureCheck()
     _ = check.send(0.02, 0.68)
-    expect(check.send(0.02, 0.60), .step(.left, -1))
+    expect(check.send(0.02, 0.60), .step(.display, -1))
 }
 
 // Recognize a keyboard light increase on the top edge.
 do {
     var check = GestureCheck()
     _ = check.send(0.40, 0.98)
-    expect(check.send(0.50, 0.98), .step(.top, 2))
+    expect(check.send(0.50, 0.98), .step(.keyboard, 2))
 }
 
 // Recognize a keyboard light decrease on the top edge.
 do {
     var check = GestureCheck()
     _ = check.send(0.60, 0.98)
-    expect(check.send(0.50, 0.98), .step(.top, -2))
+    expect(check.send(0.50, 0.98), .step(.keyboard, -2))
 }
 
 // Recognize forward seeking on the bottom edge.
 do {
     var check = GestureCheck()
     _ = check.send(0.30, 0.02)
-    expect(check.send(0.48, 0.02), .step(.bottom, 2))
+    expect(check.send(0.48, 0.02), .step(.youtube, 2))
 }
 
 // Recognize backward seeking on the bottom edge.
 do {
     var check = GestureCheck()
     _ = check.send(0.51, 0.02)
-    expect(check.send(0.33, 0.02), .step(.bottom, -2))
+    expect(check.send(0.33, 0.02), .step(.youtube, -2))
 }
 
 // Cancel bottom-edge tracking when the browser leaves the foreground.
@@ -95,7 +97,7 @@ do {
     var check = GestureCheck()
     _ = check.send(0.30, 0.02)
     _ = check.send(0.48, 0.02)
-    expect(check.send(0.69, 0.02, bottom: .off), nil)
+    expect(check.send(0.69, 0.02, youtubeAvailable: false), nil)
     precondition(!check.sliding)
 }
 
@@ -110,14 +112,14 @@ do {
 do {
     var check = GestureCheck()
     _ = check.send(0.22, 0.03, bottom: .tracks)
-    expect(check.send(0.51, 0.03, bottom: .tracks), .step(.bottom, 1))
+    expect(check.send(0.51, 0.03, bottom: .tracks), .step(.tracks, 1))
 }
 
 // Recognize a swipe to the previous media track.
 do {
     var check = GestureCheck()
     _ = check.send(0.72, 0.03, bottom: .tracks)
-    expect(check.send(0.43, 0.03, bottom: .tracks), .step(.bottom, -1))
+    expect(check.send(0.43, 0.03, bottom: .tracks), .step(.tracks, -1))
 }
 
 // Skip at most one media track per swipe.
@@ -239,9 +241,9 @@ do {
     precondition(frames.map(\.count) == [0, 1, 1, 0])
     precondition(frames[1].finger == frames[2].finger)
     let results = frames.map {
-        gesture.receive($0, width: 0.09, bottom: .youtube, canStart: true, muteEnabled: true)
+        gesture.receive($0, width: 0.09, mappings: EdgeMappings(), canStart: true, muteEnabled: true)
     }
-    precondition(results == [nil, nil, .step(.right, 2), nil])
+    precondition(results == [nil, nil, .step(.volume, 2), nil])
     precondition(!gesture.isSliding)
 }
 
@@ -250,4 +252,64 @@ do {
     let twoTouches = rawFrame([(2, 3, 2, 0.42, 0.5), (7, 4, 3, 0.98, 0.6)], time: 0.33)
     precondition(hoverAndTouch.count == 1 && hoverAndTouch.finger == 7)
     precondition(twoTouches.count == 2)
+}
+
+// Every action follows its assigned edge, including its step size and direction.
+for edge in Edge.allCases {
+    for action in EdgeAction.allCases {
+        for direction in [-1, 1] {
+            var mappings = EdgeMappings()
+            mappings[edge] = action
+            var engine = GestureEngine()
+            let fixed = edge == .left || edge == .bottom ? 0.02 : 0.98
+            func slide(_ distance: Double) -> GestureAction? {
+                let position = 0.5 + Double(direction) * distance
+                let frame = TouchFrame(device: 1, count: 1, finger: 1,
+                                       x: edge.horizontal ? position : fixed,
+                                       y: edge.horizontal ? fixed : position, time: distance)
+                return engine.receive(frame, width: 0.09, mappings: mappings, canStart: true, muteEnabled: true)
+            }
+            expect(slide(0), nil)
+            switch action {
+            case .off:
+                expect(slide(0.25), nil)
+                precondition(!engine.isSliding)
+            case .tracks:
+                expect(slide(0.1), nil)
+                expect(slide(0.2), .step(.tracks, direction))
+                expect(slide(0.4), nil)
+            case .youtube:
+                expect(slide(0.1), .step(.youtube, direction))
+            default:
+                expect(slide(0.1), .step(action, 2 * direction))
+            }
+        }
+    }
+}
+
+do {
+    var mappings = EdgeMappings()
+    mappings[.top] = .off
+    mappings[.right] = .off
+    var engine = GestureEngine()
+    let results = [1, 0, 1, 0].enumerated().compactMap { index, count in
+        engine.receive(TouchFrame(device: 1, count: count, finger: 1, x: 0.98, y: 0.98,
+                                  time: Double(index) * 0.05),
+                       width: 0.09, mappings: mappings, canStart: true, muteEnabled: true)
+    }
+    precondition(results == [.mute])
+}
+
+do {
+    let suite = "SidestepChecks." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("Media tracks", forKey: "bottom")
+    var mappings = EdgeMappings(defaults: defaults)
+    precondition(mappings[.bottom] == .tracks && mappings[.left] == .display)
+    mappings[.left] = .tracks
+    mappings[.right] = .off
+    mappings.save(to: defaults)
+    let restored = EdgeMappings(defaults: defaults)
+    for edge in Edge.allCases { precondition(restored[edge] == mappings[edge]) }
 }

@@ -49,68 +49,95 @@ struct Panel: View {
             RoundedRectangle(cornerRadius: 18)
                 .strokeBorder(accent.opacity(0.25), lineWidth: 1)
             VStack(spacing: 0) {
-                edgePill("light.max", color: .orange)
+                edgePill(.top)
                 Spacer(minLength: 0)
                 Text(controller.lastAction ?? "Slide along an edge")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                edgePill(controller.bottom == .youtube ? "play.rectangle" : "forward.end",
-                         color: .purple)
-                    .opacity(controller.bottom == .off ? 0.25 : 1)
+                edgePill(.bottom)
             }
             .padding(.vertical, 8)
             HStack {
-                edgePill("sun.max", color: .orange, tall: true)
+                edgePill(.left)
                 Spacer()
-                edgePill("speaker.wave.2", color: accent, tall: true)
+                edgePill(.right)
             }
             .padding(.horizontal, 8)
         }
         .frame(height: 112)
-        .accessibilityHidden(true)
     }
 
-    private func edgePill(_ symbol: String, color: Color, tall: Bool = false) -> some View {
-        Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(color)
-            .frame(width: tall ? 23 : 57, height: tall ? 36 : 19)
-            .background(color.opacity(0.12), in: Capsule())
+    private func appearance(_ action: EdgeAction) -> (symbol: String, color: Color) {
+        switch action {
+        case .volume: return ("speaker.wave.2", accent)
+        case .display: return ("sun.max", .orange)
+        case .keyboard: return ("light.max", .orange)
+        case .youtube: return ("play.rectangle", .purple)
+        case .tracks: return ("forward.end", .purple)
+        case .off: return ("minus", .secondary)
+        }
+    }
+
+    private func edgePill(_ edge: Edge) -> some View {
+        let action = controller.mappings[edge]
+        let style = appearance(action)
+        return Menu {
+            ForEach(EdgeAction.allCases) { choice in
+                Button {
+                    controller.mappings[edge] = choice
+                } label: {
+                    Label(choice.rawValue, systemImage: choice == action ? "checkmark" : appearance(choice).symbol)
+                }
+            }
+        } label: {
+            Image(systemName: style.symbol).font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(style.color)
+                .frame(width: edge.horizontal ? 57 : 23, height: edge.horizontal ? 20 : 36)
+                .background(style.color.opacity(0.12), in: Capsule())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("\(edge.rawValue.capitalized) edge, \(action.rawValue)")
+        .help("Change \(edge.rawValue) edge · \(action.rawValue)")
     }
 
     private var actions: some View {
-        VStack(spacing: 9) {
-            row("speaker.wave.2", "Volume", "Right edge", accent)
-            row("sun.max", "Screen brightness", "Left edge", .orange)
-            row("light.max", "Keyboard light", "Top edge", .orange)
-            row(controller.bottom == .youtube ? "play.rectangle" : "forward.end",
-                controller.bottom == .off ? "Disabled" : controller.bottom.rawValue,
-                "Bottom edge", .purple)
-            if controller.muteCorner {
-                row("speaker.slash", "Mute", "Double-tap top right", .secondary)
+        VStack(spacing: 8) {
+            ForEach(Edge.allCases, id: \.self) { edge in
+                let style = appearance(controller.mappings[edge])
+                HStack {
+                    Image(systemName: style.symbol)
+                        .foregroundStyle(style.color)
+                        .frame(width: 21)
+                        .accessibilityHidden(true)
+                    Text("\(edge.rawValue.capitalized) edge")
+                    Spacer()
+                    Picker("\(edge.rawValue.capitalized) edge", selection: $controller.mappings[edge]) {
+                        ForEach(EdgeAction.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .labelsHidden()
+                    .frame(width: 177)
+                }
+            }
+            HStack {
+                if controller.muteCorner {
+                    Label("Double-tap top right to mute", systemImage: "speaker.slash")
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Reset edges") { controller.mappings = EdgeMappings() }
+                    .buttonStyle(.link)
             }
         }
-    }
-
-    private func row(_ symbol: String, _ title: String, _ detail: String, _ color: Color) -> some View {
-        HStack(spacing: 9) {
-            Image(systemName: symbol)
-                .foregroundStyle(color)
-                .frame(width: 21)
-                .accessibilityHidden(true)
-            Text(title)
-            Spacer()
-            Text(detail).foregroundStyle(.secondary)
-        }
+        .controlSize(.small)
         .font(.system(size: 12))
     }
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Bottom edge", selection: $controller.bottom) {
-                ForEach(BottomMode.allCases) { Text($0.rawValue).tag($0) }
-            }
             Slider(value: $controller.width, in: 0.045...0.17) { Text("Edge width") }
             Toggle("Hold Option to activate", isOn: $controller.optionRequired)
             Toggle("Keep pointer still during slides", isOn: $controller.holdPointer)
