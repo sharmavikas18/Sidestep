@@ -31,8 +31,12 @@ final class Controller: ObservableObject {
     @Published var width = 0.09 {
         didSet { defaults.set(width, forKey: "width"); resetGesture() }
     }
-    @Published var bottom = BottomMode.youtube {
-        didSet { defaults.set(bottom.rawValue, forKey: "bottom"); resetGesture() }
+    @Published var mappings = EdgeMappings() {
+        didSet {
+            mappings.save(to: defaults)
+            resetGesture()
+            lastAction = nil
+        }
     }
     @Published var optionRequired = false {
         didSet { defaults.set(optionRequired, forKey: "optionRequired"); resetGesture() }
@@ -49,11 +53,10 @@ final class Controller: ObservableObject {
 
     init() {
         defaults.register(defaults: ["enabled": true, "width": 0.09,
-                                     "bottom": BottomMode.youtube.rawValue,
                                      "haptics": true, "muteCorner": true, "holdPointer": true])
         enabled = defaults.bool(forKey: "enabled")
         width = min(0.17, max(0.045, defaults.double(forKey: "width")))
-        bottom = BottomMode(rawValue: defaults.string(forKey: "bottom") ?? "") ?? .youtube
+        mappings = EdgeMappings(defaults: defaults)
         optionRequired = defaults.bool(forKey: "optionRequired")
         haptics = defaults.bool(forKey: "haptics")
         holdPointer = defaults.bool(forKey: "holdPointer")
@@ -176,10 +179,9 @@ final class Controller: ObservableObject {
         guard enabled else { return }
         lastFrame = ProcessInfo.processInfo.systemUptime
         let canStart = !optionRequired || CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate)
-        let activeBottom: BottomMode =
-            bottom == .youtube && !YouTubeControl.supports(NSWorkspace.shared.frontmostApplication)
-            ? .off : bottom
-        let action = gesture.receive(frame, width: width, bottom: activeBottom,
+        let youtubeAvailable = mappings.usesYouTube && YouTubeControl.supports(NSWorkspace.shared.frontmostApplication)
+        let action = gesture.receive(frame, width: width, mappings: mappings,
+                                     youtubeAvailable: youtubeAvailable,
                                      canStart: canStart, muteEnabled: muteCorner)
         cursor.active = canPostEvents && gesture.isSliding
         guard let action else { return }
@@ -192,28 +194,28 @@ final class Controller: ObservableObject {
         case .mute:
             MediaKey.mute.post()
             lastAction = "Mute toggled"
-        case .step(let edge, let steps):
+        case .step(let control, let steps):
             let increase = steps > 0
-            switch edge {
-            case .right:
+            switch control {
+            case .volume:
                 post(increase ? .volumeUp : .volumeDown, count: abs(steps))
                 lastAction = increase ? "Volume up" : "Volume down"
-            case .left:
+            case .display:
                 post(increase ? .displayUp : .displayDown, count: abs(steps))
                 lastAction = increase ? "Screen brighter" : "Screen dimmer"
-            case .top:
+            case .keyboard:
                 if !keyboard.adjust(steps) {
                     post(increase ? .keyLightUp : .keyLightDown, count: abs(steps))
                 }
                 lastAction = increase ? "Keyboard brighter" : "Keyboard dimmer"
-            case .bottom:
-                if bottom == .youtube {
-                    YouTubeControl.post(steps)
-                    lastAction = increase ? "Seek forward" : "Seek backward"
-                } else {
-                    post(increase ? .nextTrack : .previousTrack, count: 1)
-                    lastAction = increase ? "Next track" : "Previous track"
-                }
+            case .youtube:
+                YouTubeControl.post(steps)
+                lastAction = increase ? "Seek forward" : "Seek backward"
+            case .tracks:
+                post(increase ? .nextTrack : .previousTrack, count: 1)
+                lastAction = increase ? "Next track" : "Previous track"
+            case .off:
+                return
             }
         }
         if haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
