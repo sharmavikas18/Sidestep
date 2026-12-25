@@ -1,5 +1,12 @@
 import Foundation
 
+// Exercise the same lock from a second process, without opening a window
+// or registering trackpad callbacks.
+if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--probe-lock" {
+    let lock = try InstanceLock(at: URL(fileURLWithPath: CommandLine.arguments[2]))
+    exit(lock == nil ? 2 : 0)
+}
+
 private struct GestureCheck {
     private var engine = GestureEngine()
     private var time = 0.0
@@ -250,4 +257,26 @@ do {
     let twoTouches = rawFrame([(2, 3, 2, 0.42, 0.5), (7, 4, 3, 0.98, 0.6)], time: 0.33)
     precondition(hoverAndTouch.count == 1 && hoverAndTouch.finger == 7)
     precondition(twoTouches.count == 2)
+}
+
+do {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    func probe() throws -> Int32 {
+        let child = Process()
+        child.executableURL = Bundle.main.executableURL!
+        child.arguments = ["--probe-lock", url.path]
+        try child.run()
+        child.waitUntilExit()
+        return child.terminationStatus
+    }
+
+    do {
+        guard let lock = try InstanceLock(at: url) else { fatalError("First launch failed") }
+        let duplicate = try withExtendedLifetime(lock) { try probe() }
+        precondition(duplicate == 2, "A second process acquired the lock")
+    }
+    let relaunch = try probe()
+    precondition(relaunch == 0, "Lock prevented relaunch")
 }
