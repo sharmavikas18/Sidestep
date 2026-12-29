@@ -2,6 +2,8 @@
 
 Sidestep is a macOS menu bar app that turns the edges of a trackpad into physical controls. It runs on macOS 13 or later and includes builds for Apple silicon and Intel.
 
+[Project foundation](foundation/README.md) · [Requirements](foundation/docs/REQUIREMENTS.md) · [Architecture](foundation/docs/ARCHITECTURE.md) · [Milestones](#project-milestones)
+
 ## Install on your Mac
 
 1. Unzip Sidestep, drag **Sidestep.app** into Applications, then open it.
@@ -41,3 +43,16 @@ Sidestep uses macOS’s private MultitouchSupport framework for trackpad positio
 ## Checks
 
 Run `./check.sh` with the Xcode Command Line Tools and Node.js installed.
+
+## Project milestones
+
+The [ten foundation documents](foundation/) record the 28 December 2026 review of [Sidestep 1.0.5](https://github.com/sharmavikas18/Sidestep/tree/47d08cbef5213e781f9e3085bf740bf659ae7bf8). The [progress log](foundation/docs/PROGRESS.md) separates what the source implements from what still needs testing. The hand-in instructions in that folder refer to the original, standalone coursework repository.
+
+Use the [roadmap](foundation/docs/ROADMAP.md) for priorities and the GitHub milestones below for current work. Each issue describes a feature to implement or an observation to collect.
+
+| Milestone | What to demonstrate |
+| --- | --- |
+| [Core gesture reliability](https://github.com/sharmavikas18/Sidestep/milestone/1) | Adjust volume and brightness with the window closed, pause reliably, recover after sleep and [prevent duplicate launches](https://github.com/sharmavikas18/Sidestep/issues/3) (FR-20). |
+| [Media controls and YouTube feedback](https://github.com/sharmavikas18/Sidestep/milestone/2) | Check backlight, mute and track changes. Distinguish a seek request from a confirmed change in playback (FR-04 and FR-15). |
+| [Release verification](https://github.com/sharmavikas18/Sidestep/milestone/3) | Record compatibility, login, setup, accessibility, privacy and idle resource results on the tested builds. |
+| [Optional edge customization](https://github.com/sharmavikas18/Sidestep/milestone/4) | [Assign or disable any edge](https://github.com/sharmavikas18/Sidestep/issues/1), retain assignments across upgrades and restore defaults (FR-05–08). |
