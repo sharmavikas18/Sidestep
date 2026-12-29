@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Combine
 import SwiftUI
 
@@ -73,6 +74,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+private func reopenControls(_ pid: pid_t) -> Bool {
+    let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass),
+                                       eventID: AEEventID(kAEReopenApplication),
+                                       targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+                                       returnID: AEReturnID(kAutoGenerateReturnID),
+                                       transactionID: AETransactionID(kAnyTransactionID))
+    do {
+        let reply = try event.sendEvent(options: [.waitForReply, .neverInteract], timeout: 1)
+        return (reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber))?.int32Value ?? 0) == 0
+    } catch {
+        return false
+    }
+}
+
+private func runApp() throws {
+    let app = NSApplication.shared
+    let identifier = Bundle.main.bundleIdentifier ?? "com.sidestep.trackpad"
+    let url = try InstanceLock.location(for: identifier)
+    let lock = try acquireForLaunch(at: url, peers: {
+        NSRunningApplication.runningApplications(withBundleIdentifier: identifier).compactMap {
+            guard $0.processIdentifier != getpid(), !$0.isTerminated else { return nil }
+            return LaunchPeer(pid: $0.processIdentifier, ready: $0.isFinishedLaunching)
+        }
+    }, reopen: reopenControls, fallback: { pid in
+        // Opening the running bundle through Launch Services requests a reopen
+        // even on legacy builds whose controls window has been closed.
+        guard let target = NSRunningApplication(processIdentifier: pid),
+              target.bundleIdentifier == identifier, let bundle = target.bundleURL else { return }
+        NSWorkspace.shared.open(bundle)
+    }, refresh: {
+        // AppKit updates running application properties on the main run loop.
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+    })
+    guard let lock else { return }
+    withExtendedLifetime(lock) {
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+}
+
 if CommandLine.arguments.contains("--self-check") {
     let trackpad = Trackpad()
     print("Trackpad stream: \(trackpad.start().rawValue)")
@@ -81,9 +124,10 @@ if CommandLine.arguments.contains("--self-check") {
     print("Media key posting: \(CGPreflightPostEventAccess() ? "granted" : "not granted")")
     trackpad.stop()
 } else {
-    let app = NSApplication.shared
-    let delegate = AppDelegate()
-    app.delegate = delegate
-    app.setActivationPolicy(.accessory)
-    app.run()
+    do {
+        try runApp()
+    } catch {
+        NSAlert(error: error).runModal()
+        exit(EXIT_FAILURE)
+    }
 }

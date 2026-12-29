@@ -1,5 +1,12 @@
 import Foundation
 
+// Exercise the same lock from a second process, without opening a window
+// or registering trackpad callbacks.
+if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--probe-lock" {
+    let lock = try InstanceLock(at: URL(fileURLWithPath: CommandLine.arguments[2]))
+    exit(lock == nil ? 2 : 0)
+}
+
 private struct GestureCheck {
     private var engine = GestureEngine()
     private var time = 0.0
@@ -250,4 +257,65 @@ do {
     let twoTouches = rawFrame([(2, 3, 2, 0.42, 0.5), (7, 4, 3, 0.98, 0.6)], time: 0.33)
     precondition(hoverAndTouch.count == 1 && hoverAndTouch.finger == 7)
     precondition(twoTouches.count == 2)
+}
+
+do {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: url) }
+
+    func probe() throws -> Int32 {
+        let child = Process()
+        child.executableURL = Bundle.main.executableURL!
+        child.arguments = ["--probe-lock", url.path]
+        try child.run()
+        child.waitUntilExit()
+        return child.terminationStatus
+    }
+
+    do {
+        guard let lock = try InstanceLock(at: url) else { fatalError("First launch failed") }
+        let duplicate = try withExtendedLifetime(lock) { try probe() }
+        precondition(duplicate == 2, "A second process acquired the lock")
+    }
+    let relaunch = try probe()
+    precondition(relaunch == 0, "Lock prevented relaunch")
+}
+
+// Simulate AppKit launch transitions without touching a running Sidestep.
+do {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let starting = LaunchPeer(pid: 101, ready: false)
+    let running = LaunchPeer(pid: 101, ready: true)
+
+    func check(_ snapshots: [[LaunchPeer]], success: Bool = true, starts: Bool,
+               events: [String], holding: Bool = false) throws {
+        var index = 0
+        var calls = [String]()
+        var owner = holding ? try InstanceLock(at: url) : nil
+        precondition(!holding || owner != nil)
+        let result = try acquireForLaunch(at: url, peers: { snapshots[index] }, reopen: { pid in
+            precondition(pid == running.pid)
+            calls.append("reopen")
+            return success
+        }, fallback: { pid in
+            precondition(pid == running.pid)
+            calls.append("fallback")
+        }, refresh: {
+            index = min(index + 1, snapshots.count - 1)
+            if snapshots[index].isEmpty { owner = nil }
+        })
+        withExtendedLifetime(owner) {
+            precondition((result != nil) == starts && calls == events, "Unexpected launch outcome: \(calls)")
+        }
+    }
+
+    try check([[starting], [running]], starts: false, events: ["reopen"])
+    try check([[starting]], starts: false, events: [])
+    try check([[starting], []], starts: true, events: [])
+    try check([[starting]], starts: false, events: [], holding: true)
+    try check([[running], []], starts: true, events: ["reopen"], holding: true)
+    try check([[running], []], success: false, starts: true, events: ["reopen"])
+    try check([[running]], success: false, starts: false, events: ["reopen", "fallback"])
+    try check([[running], [running], []], success: false, starts: true, events: ["reopen", "fallback"])
 }
