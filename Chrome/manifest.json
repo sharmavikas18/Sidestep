@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Sidestep for YouTube",
   "version": "1.0.0",
-  "description": "Lets Sidestep's bottom-edge gesture seek through a YouTube video.",
+  "description": "Seek through YouTube videos from any trackpad edge assigned to YouTube in Sidestep.",
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
